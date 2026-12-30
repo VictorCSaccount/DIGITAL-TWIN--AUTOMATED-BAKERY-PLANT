@@ -6,6 +6,8 @@ Bachelor's thesis project in Automation, Technical University of Cluj-Napoca. *W
 
 ![3D scene of the bakery line](images/line-3d.jpg)
 
+![Ignition Perspective process page](images/ignition-process.jpg)
+
 ## At a glance
 
 | | |
@@ -18,6 +20,17 @@ Bachelor's thesis project in Automation, Technical University of Cluj-Napoca. *W
 | **Deployment** | Docker on a Debian server, updated automatically from git |
 
 No physical hardware is connected: the PLC and the process are both simulated.
+
+## Tools
+
+| Area | Tools |
+|---|---|
+| SCADA | **Ignition 8.3**, Perspective |
+| PLC | TIA Portal V21, S7-1500, PLCSIM Advanced, PID_Compact |
+| Modelling | MATLAB, Simulink, Simulink Coder |
+| Communication | OPC UA |
+| MES | Python, FastAPI, PostgreSQL |
+| Deployment and teamwork | Docker, Portainer, Forgejo (git, automatic deployment), project wiki, web portal with single sign-on |
 
 ## Architecture
 
@@ -102,9 +115,9 @@ The PID loops are called every 100 ms. During a full 100-loaf lot, the oven zone
 
 ## SCADA and MES
 
-The process page shows all 21 units. Clicking one opens its values, setpoints and commands.
+The SCADA is built in Ignition Perspective. The process page, shown at the top, covers all 21 units. Clicking one opens its values, setpoints and commands. The overview shows the active lot, the critical variables and the lot history.
 
-![Process page in Ignition](images/scada-process.jpg)
+![Overview page in Ignition Perspective](images/ignition-overview.jpg)
 
 Recipes are downloaded by the MES and read back: every parameter is compared with the value in the PLC.
 
