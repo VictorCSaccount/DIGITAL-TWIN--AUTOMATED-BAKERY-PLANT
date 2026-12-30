@@ -34,7 +34,57 @@ The MES decides what to produce and when. The PLC decides how: sequences, interl
 
 ## Process model
 
-Heat and mass balances for the ovens and proofer, with burner, losses and the heat absorbed by the dough. Each loaf is tracked individually, with its own mass, water content and position. The equipment is inspired by real machines, using manufacturer data where it was available.
+The process is built in Simulink from first-principles balances, zone by zone. The equipment is inspired by real machines, using manufacturer data where it was available.
+
+### Oven zone
+
+Each of the three oven zones has its own actuators, losses, thermodynamics and sensors.
+
+![Structure of one oven zone in Simulink](images/simulink-oven-zone.png)
+
+**Heat balance.** The air temperature comes from integrating the net heat flow, with the air and the steel structure as thermal mass:
+
+$$(m_{air} c_{air} + m_{steel} c_{steel}) \frac{dT}{dt} = Q_{burner} - Q_{dough} - Q_{steam} - Q_{fan} + Q_{dist} - U A (T - T_{amb})$$
+
+![Heat balance with discrete integrator](images/simulink-heat-balance.png)
+
+**Water balance.** Steam and evaporated dough water enter the air; the exhaust fan and leakage remove it:
+
+$$\frac{dm_w}{dt} = \dot m_{steam} + \dot m_{dough} - \dot m_{fan} - k \, (m_w - m_{w,0})$$
+
+![Water mass balance with discrete integrator](images/simulink-water-mass.png)
+
+### Individual loaves, in C
+
+Continuous balances describe the air; the loaves are discrete. C S-functions track each one from the divider to the packer. Simplified from the oven block:
+
+```c
+for (int i = 0; i < count; i++) {
+    Loaf *loaf = &loaves[i];
+    int z = zone_of(loaf->x_pos_m);
+
+    /* water evaporates in proportion to air temperature above 100 C */
+    double dw = K_EVAP[z] * fmax(T_air[z] - 100.0, 0.0) * loaf->water_kg * dt;
+    loaf->water_kg -= dw;
+    loaf->mass_kg  -= dw;
+    water_zone[z]  += dw / dt;              /* fed back to the water balance */
+
+    loaf->bake_degree += K_BAKE[z] * (T_air[z] / 200.0) * dt;
+    loaf->x_pos_m     += v_belt * dt;
+}
+```
+
+The heat absorbed by the loaves is fed back to the heat balance, so a full oven behaves differently from an empty one.
+
+### From Simulink to the server
+
+1. Simulink Coder generates C code from the model.
+2. The code is compiled for Linux together with the C S-functions and an OPC UA client wrapper based on open62541.
+3. The program runs in a Docker container, without MATLAB.
+
+The wrapper groups the signals of all zones into one OPC UA write and one read per cycle, instead of a separate pair for each zone. It also reconnects automatically if the PLC restarts.
+
+### Identification for control
 
 For PID tuning, a simpler model was identified for each oven zone and checked on data not used for the fit: **97–98 % match**.
 
